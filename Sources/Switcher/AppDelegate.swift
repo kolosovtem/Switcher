@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
+        statusItem.isVisible = !settings.hideIcon
 
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -59,6 +60,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         startMonitoring()
         updateTitle()
+    }
+
+    /// Повторный запуск уже работающего Switcher (Finder, Spotlight, Launchpad) возвращает значок.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if settings.hideIcon || !statusItem.isVisible {
+            settings.hideIcon = false
+            statusItem.isVisible = true
+            updateTitle()
+        }
+        return false
     }
 
     /// Словари ищем в Contents/Resources внутри .app, а при запуске из исходников — рядом с кодом.
@@ -137,6 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                        count == 0 ? nil : #selector(clearExceptions))
         menu.addItem(exc)
 
+        menu.addItem(item("Скрыть значок из строки меню…", #selector(hideIcon)))
+
         let login = item("Запускать при входе в систему", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
@@ -177,6 +190,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func clearExceptions() { engine.clearExceptions() }
 
+    @objc private func hideIcon() {
+        let a = NSAlert()
+        a.messageText = "Скрыть значок Switcher?"
+        a.informativeText = """
+        Switcher продолжит работать в фоне — автоисправление и двойной ⇧ Shift останутся.
+
+        Чтобы вернуть значок, просто откройте Switcher ещё раз: через Spotlight (⌘ Пробел → «Switcher») или из папки «Программы».
+        """
+        a.addButton(withTitle: "Скрыть")
+        a.addButton(withTitle: "Отмена")
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        settings.hideIcon = true
+        statusItem.isVisible = false
+    }
+
     @objc private func toggleLogin() {
         do {
             if SMAppService.mainApp.status == .enabled {
@@ -216,7 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         3. Двойной ⇧ Shift — перевернуть последнее слово вручную. Если так откатить автоисправление, слово запомнится и больше не будет исправляться.
 
-        4. Значок в строке меню показывает раскладку: RU или EN. Через него можно выключить автопереключение, отключить программу в отдельном приложении и включить автозапуск.
+        4. Значок в строке меню показывает раскладку: RU или EN. Через него можно выключить автопереключение, отключить программу в отдельном приложении, включить автозапуск или скрыть сам значок (вернуть — открыть Switcher ещё раз).
 
         Терминалы, редакторы кода и менеджеры паролей исключены по умолчанию. В полях паролей macOS сама закрывает доступ к клавиатуре.
 
