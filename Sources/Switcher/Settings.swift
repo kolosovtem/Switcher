@@ -19,6 +19,7 @@ final class Settings {
             "excludedApps": Settings.defaultExcluded,
             "exceptions": [String](),
             "doubleShift": true,
+            "hideIcon": false,
         ])
     }
 
@@ -30,6 +31,12 @@ final class Settings {
     var doubleShift: Bool {
         get { d.bool(forKey: "doubleShift") }
         set { d.set(newValue, forKey: "doubleShift") }
+    }
+
+    /// Значок в строке меню скрыт; программа при этом продолжает работать.
+    var hideIcon: Bool {
+        get { d.bool(forKey: "hideIcon") }
+        set { d.set(newValue, forKey: "hideIcon") }
     }
 
     var excludedApps: [String] {
