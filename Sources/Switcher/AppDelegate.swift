@@ -12,7 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = Settings.shared
 
     static let repoURL = URL(string: "https://github.com/kolosovtem/Switcher")!
-    static let agencyURL = URL(string: "https://dobroe.agency")!
+    static let agencyURL = URL(string: "https://dobroe.agency/")!
+    static let supportURL = URL(string: "https://t.me/dobroeagency")!
+    static let developerURL = URL(string: "https://produmano.kg")!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -51,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.sources.reload(); self?.updateTitle()
         }
 
+        if !UserDefaults.standard.bool(forKey: "welcomeShown") {
+            UserDefaults.standard.set(true, forKey: "welcomeShown")
+            showHelp()
+        }
         startMonitoring()
         updateTitle()
     }
@@ -139,8 +145,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let info = NSMenuItem(title: "Работает локально, без интернета", action: nil, keyEquivalent: "")
         info.isEnabled = false
         menu.addItem(info)
+        menu.addItem(item("Как пользоваться…", #selector(showHelp)))
         menu.addItem(item("О программе", #selector(showAbout)))
         menu.addItem(item("Исходный код на GitHub", #selector(openRepo)))
+        menu.addItem(.separator())
+        menu.addItem(item("💬 Поддержка или «спасибо» — Telegram", #selector(openSupport)))
+        menu.addItem(item("Реклама: Dobroe.agency — маркетинг под ключ", #selector(openAgency)))
+        menu.addItem(item("Разработано produmano.kg", #selector(openDeveloper)))
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Выйти", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
@@ -191,6 +202,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openRepo() { NSWorkspace.shared.open(Self.repoURL) }
+    @objc private func openSupport() { NSWorkspace.shared.open(Self.supportURL) }
+    @objc private func openAgency() { NSWorkspace.shared.open(Self.agencyURL) }
+    @objc private func openDeveloper() { NSWorkspace.shared.open(Self.developerURL) }
+
+    @objc private func showHelp() {
+        let a = NSAlert()
+        a.messageText = "Как пользоваться Switcher"
+        a.informativeText = """
+        1. Разрешите доступ: Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите Switcher. Без этого macOS не показывает программе нажатия.
+
+        2. Печатайте как обычно. Если слово набрано не в той раскладке («ghbdtn»), после пробела оно исправится («привет»), и раскладка переключится сама.
+
+        3. Двойной ⇧ Shift — перевернуть последнее слово вручную. Если так откатить автоисправление, слово запомнится и больше не будет исправляться.
+
+        4. Значок в строке меню показывает раскладку: RU или EN. Через него можно выключить автопереключение, отключить программу в отдельном приложении и включить автозапуск.
+
+        Терминалы, редакторы кода и менеджеры паролей исключены по умолчанию. В полях паролей macOS сама закрывает доступ к клавиатуре.
+
+        Вопросы и «спасибо» — в Telegram: t.me/dobroeagency
+        """
+        a.addButton(withTitle: "Понятно")
+        a.addButton(withTitle: "Открыть настройки доступа")
+        a.addButton(withTitle: "Telegram")
+        NSApp.activate(ignoringOtherApps: true)
+        switch a.runModal() {
+        case .alertSecondButtonReturn: openAccessibility()
+        case .alertThirdButtonReturn: openSupport()
+        default: break
+        }
+    }
 
     @objc private func showAbout() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -202,16 +243,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         • Двойное нажатие ⇧ Shift — перевернуть последнее слово вручную (и запомнить его как исключение, если исправление было автоматическим).
         • Всё работает на вашем Mac: нет сети, аналитики и логов нажатий. Код открыт.
 
-        Реклама: маркетинговое агентство Dobroe.agency
+        Поддержка или «спасибо»: t.me/dobroeagency
+        Реклама: маркетинговое агентство Dobroe.agency — dobroe.agency
         Разработано produmano.kg
         """
         a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Telegram")
         a.addButton(withTitle: "Dobroe.agency")
         a.addButton(withTitle: "GitHub")
         NSApp.activate(ignoringOtherApps: true)
         switch a.runModal() {
-        case .alertSecondButtonReturn: NSWorkspace.shared.open(Self.agencyURL)
-        case .alertThirdButtonReturn: NSWorkspace.shared.open(Self.repoURL)
+        case .alertSecondButtonReturn: openSupport()
+        case .alertThirdButtonReturn: openAgency()
+        case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1): openRepo()
         default: break
         }
     }
