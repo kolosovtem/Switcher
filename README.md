@@ -93,6 +93,13 @@ swift test                    # тесты распознавания
 bash scripts/package.sh 1.0.0 # → dist/Switcher.app и zip
 ```
 
+Новый релиз: поменяйте номер в файле `VERSION` и запушьте в `main` — GitHub Actions соберёт приложение и опубликует релиз сам.
+
+```bash
+# пример
+echo 1.0.1 > VERSION && git commit -am "Release 1.0.1" && git push
+```
+
 Нужен Xcode 15+ или Command Line Tools.
 
 ## Структура
