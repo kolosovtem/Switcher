@@ -1,0 +1,48 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Privacy check (no network APIs)
+        run: bash scripts/check-no-network.sh
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Tests
+        run: swift test
+
+      - name: Package Switcher.app
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          bash scripts/package.sh "$VERSION"
+          shasum -a 256 dist/*.zip | tee dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Switcher-${{ env.VERSION }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS.txt \
+            --title "Switcher RU/EN $VERSION" --notes-file RELEASE_NOTES.md
