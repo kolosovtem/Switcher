@@ -6,3 +6,6 @@
 3. Разрешите доступ в «Универсальный доступ» — без него программа не видит нажатия.
 
 Сверить файл: `shasum -a 256 Switcher-*.zip` и сравнить с `SHA256SUMS.txt`.
+
+Как пользоваться — [инструкция в README](https://github.com/kolosovtem/Switcher#инструкция).
+Поддержка и «спасибо»: [t.me/dobroeagency](https://t.me/dobroeagency) · Реклама: [Dobroe.agency](https://dobroe.agency/) · Разработано produmano.kg

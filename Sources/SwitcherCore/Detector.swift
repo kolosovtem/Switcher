@@ -79,14 +79,17 @@ public final class Detector {
         guard n >= 2, n == c.count, let mL = models[lang] else { return nil }
         let other = lang.other
 
-        // Набранное целиком — настоящее слово: не трогаем.
-        if Self.isWord(t, lang), mL.zipf(String(t)) != nil { return nil }
         if exceptions.contains(LanguageModel.normalize(String(t))) { return nil }
+        // Набранное целиком — настоящее слово: сравниваем только слово целиком, без обрезки краёв
+        // («клуб» не превратится в «rke,»).
+        let fullIsWord = Self.isWord(t, lang) && mL.zipf(String(t)) != nil
+        let maxLead = fullIsWord ? 0 : 1
+        let maxTrail = fullIsWord ? 0 : 2
 
-        for lead in 0...1 {
+        for lead in 0...maxLead {
             if lead == 1 && !Self.strippable(t[0], c[0], lang) { break }
             var trail = 0
-            while trail <= 2 && n - lead - trail >= 2 {
+            while trail <= maxTrail && n - lead - trail >= 2 {
                 if trail > 0 && !Self.strippable(t[n - trail], c[n - trail], lang) { break }
                 let core = lead..<(n - trail)
                 let ct = Array(t[core]), cc = Array(c[core])
