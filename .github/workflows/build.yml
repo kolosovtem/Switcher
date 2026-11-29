@@ -19,6 +19,9 @@ jobs:
       - name: Privacy check (no network APIs)
         run: bash scripts/check-no-network.sh
 
+      - name: Lint install scripts
+        run: bash -n install.sh && bash -n uninstall.sh
+
       - name: Swift version
         run: swift --version
 
@@ -30,7 +33,8 @@ jobs:
           VERSION="$(tr -d '[:space:]' < VERSION)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           bash scripts/package.sh "$VERSION"
-          shasum -a 256 dist/*.zip | tee dist/SHA256SUMS.txt
+          cp "dist/Switcher-$VERSION.zip" dist/Switcher.zip   # постоянное имя для install.sh
+          (cd dist && shasum -a 256 *.zip | tee SHA256SUMS.txt)
 
       - uses: actions/upload-artifact@v4
         with:
