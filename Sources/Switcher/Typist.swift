@@ -23,12 +23,17 @@ final class Typist {
         }
     }
 
-    func type(_ text: String) {
-        for ch in text {
+    /// Печатает текст. Для каждого символа передаём и сам символ, и настоящую клавишу с Shift:
+    /// часть приложений берёт символ, часть пересчитывает его из клавиши по текущей раскладке,
+    /// поэтому раскладку нужно переключить ДО вызова type.
+    func type(_ text: String, keys: [(code: UInt16, shift: Bool)]) {
+        let chars = Array(text)
+        for (i, ch) in chars.enumerated() {
+            let key: (code: UInt16, shift: Bool) = i < keys.count ? keys[i] : (ch == " " ? 49 : 0, false)
             let units = Array(String(ch).utf16)
             for down in [true, false] {
-                guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
-                e.flags = []
+                guard let e = CGEvent(keyboardEventSource: source, virtualKey: key.code, keyDown: down) else { continue }
+                e.flags = key.shift ? .maskShift : []
                 units.withUnsafeBufferPointer { e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: $0.baseAddress) }
                 post(e)
             }
@@ -43,6 +48,8 @@ final class Typist {
 
     private func post(_ e: CGEvent) {
         e.setIntegerValueField(.eventSourceUserData, value: Typist.marker)
-        e.post(tap: .cghidEventTap)
+        // Уровень сессии, а не HID: на уровне HID macOS заново переводит клавишу в символ
+        // и затирает переданный текст (так получалось «aaaaaa» вместо «привет»).
+        e.post(tap: .cgSessionEventTap)
     }
 }

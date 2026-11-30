@@ -13,6 +13,7 @@ final class Engine {
         var alternate: String
         var lang: Lang          // язык того, что сейчас на экране
         var trailing: String    // что напечатано после слова (пробел, запятая…)
+        var trailingKeys: [Key] = []
         var autoCorrected: Bool
         var typedCore: String?  // исходное ядро слова — станет исключением, если исправление откатили
     }
@@ -68,6 +69,7 @@ final class Engine {
                 buffer.removeLast()
             } else if var c = last, !c.trailing.isEmpty {
                 c.trailing.removeLast()
+                if !c.trailingKeys.isEmpty { c.trailingKeys.removeLast() }
                 if c.trailing.isEmpty { last = nil; restoreBuffer(from: c) } else { last = c }
             } else {
                 last = nil
@@ -111,19 +113,19 @@ final class Engine {
                let typed = render(keys, src.table), let conv = render(keys, other.table),
                let fix = detector.analyze(typed: typed, converted: conv, from: src.lang) {
                 typist.backspace(keys.count)
-                typist.type(fix.output)
                 sources.select(other.lang)
+                typist.type(fix.output, keys: strokes(keys))
                 onLayoutChange?()
                 typist.repost(event)
                 let trailing = (code == 49) ? " " : ""
                 last = code == 49 ? Committed(keys: keys, displayed: fix.output, alternate: String(typed),
-                                              lang: other.lang, trailing: trailing,
+                                              lang: other.lang, trailing: trailing, trailingKeys: code == 49 ? [key] : [],
                                               autoCorrected: true, typedCore: fix.typedCore) : nil
                 return true
             }
             if code == 49, let typed = render(keys, src.table), let conv = render(keys, other.table) {
                 last = Committed(keys: keys, displayed: String(typed), alternate: String(conv), lang: src.lang,
-                                 trailing: " ", autoCorrected: false, typedCore: nil)
+                                 trailing: " ", trailingKeys: [key], autoCorrected: false, typedCore: nil)
             } else {
                 last = nil
             }
@@ -132,7 +134,7 @@ final class Engine {
 
         // Пустой буфер: просто пробел/знак после слова.
         if var c = last, !isSpaceLike || code == 49, c.trailing.count < 3, let ch = cL {
-            c.trailing.append(ch); last = c
+            c.trailing.append(ch); c.trailingKeys.append(key); last = c
         } else {
             last = nil
         }
@@ -170,8 +172,8 @@ final class Engine {
         if !buffer.isEmpty, let src = sources.current, let other = sources.preferred[src.lang.other],
            let conv = render(buffer, other.table) {
             typist.backspace(buffer.count)
-            typist.type(String(conv))
             sources.select(other.lang)
+            typist.type(String(conv), keys: strokes(buffer))
             bufferSourceID = other.id
             bufferManual = true
             onLayoutChange?()
@@ -179,7 +181,8 @@ final class Engine {
         }
         guard var c = last else { NSSound.beep(); return }
         typist.backspace(c.displayed.count + c.trailing.count)
-        typist.type(c.alternate + c.trailing)
+        sources.select(c.lang.other)
+        typist.type(c.alternate + c.trailing, keys: strokes(c.keys + c.trailingKeys))
         if c.autoCorrected, let core = c.typedCore {
             // Пользователь откатил наше исправление — запоминаем слово и больше его не трогаем.
             let n = LanguageModel.normalize(core)
@@ -202,6 +205,10 @@ final class Engine {
         guard !c.autoCorrected, c.displayed.count == c.keys.count else { return }
         buffer = c.keys
         bufferSourceID = sources.preferred[c.lang]?.id
+    }
+
+    private func strokes(_ keys: [Key]) -> [(code: UInt16, shift: Bool)] {
+        keys.map { ($0.code, $0.shift) }
     }
 
     private func render(_ keys: [Key], _ table: KeyTable) -> [Character]? {
