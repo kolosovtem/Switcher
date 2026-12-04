@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static let agencyURL = URL(string: "https://dobroe.agency/")!
     static let supportURL = URL(string: "https://t.me/dobroeagency")!
     static let developerURL = URL(string: "https://produmano.kg")!
+    static let boostyURL = URL(string: "https://boosty.to/gambody")!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -24,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             detector = try Detector(resourceDirectory: Self.resourceDirectory())
         } catch {
-            fatalAlert("Не удалось загрузить словари: \(error.localizedDescription)")
+            fatalAlert(tr("Не удалось загрузить словари: ", "Could not load dictionaries: ") + error.localizedDescription)
             return
         }
         sources = InputSources()
@@ -105,10 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lang = sources.current?.lang.rawValue.uppercased() ?? "··"
         if !monitor.isRunning {
             button.title = "⚠︎ " + lang
-            button.toolTip = "Switcher: нужен доступ «Универсальный доступ»"
+            button.toolTip = tr("Switcher: нужен доступ «Универсальный доступ»", "Switcher: Accessibility permission required")
         } else {
             button.title = lang
-            button.toolTip = settings.autoSwitch ? "Switcher: автопереключение включено" : "Switcher: автопереключение выключено"
+            button.toolTip = settings.autoSwitch ? tr("Switcher: автопереключение включено", "Switcher: auto-switch is on") : tr("Switcher: автопереключение выключено", "Switcher: auto-switch is off")
         }
         button.alphaValue = settings.autoSwitch ? 1.0 : 0.5
     }
@@ -121,22 +122,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let frontID = front?.bundleIdentifier
 
         if !monitor.isRunning {
-            let warn = item("⚠︎ Выдать доступ к клавиатуре…", #selector(openAccessibility))
+            let warn = item(tr("⚠︎ Выдать доступ к клавиатуре…", "⚠︎ Grant keyboard access…"), #selector(openAccessibility))
             menu.addItem(warn)
             menu.addItem(.separator())
         }
 
-        let auto = item("Автопереключение раскладки", #selector(toggleAuto))
+        let auto = item(tr("Автопереключение раскладки", "Auto-switch layout"), #selector(toggleAuto))
         auto.state = settings.autoSwitch ? .on : .off
         menu.addItem(auto)
 
-        let dbl = item("Исправлять слово двойным ⇧ Shift", #selector(toggleDoubleShift))
+        let dbl = item(tr("Исправлять слово двойным ⇧ Shift", "Fix word with double ⇧ Shift"), #selector(toggleDoubleShift))
         dbl.state = settings.doubleShift ? .on : .off
         menu.addItem(dbl)
 
         if let frontID, frontID != Bundle.main.bundleIdentifier {
             let name = front?.localizedName ?? frontID
-            let ex = item("Не работать в «\(name)»", #selector(toggleExcluded(_:)))
+            let ex = item(tr("Не работать в «\(name)»", "Disable in “\(name)”"), #selector(toggleExcluded(_:)))
             ex.representedObject = frontID
             ex.state = settings.isExcluded(frontID) ? .on : .off
             menu.addItem(ex)
@@ -144,29 +145,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         let count = engine.exceptionsCount
-        let exc = item(count == 0 ? "Слова-исключения: нет" : "Сбросить слова-исключения (\(count))",
+        let exc = item(count == 0 ? tr("Слова-исключения: нет", "Exception words: none") : tr("Сбросить слова-исключения (\(count))", "Reset exception words (\(count))"),
                        count == 0 ? nil : #selector(clearExceptions))
         menu.addItem(exc)
 
-        menu.addItem(item("Скрыть значок из строки меню…", #selector(hideIcon)))
+        menu.addItem(item(tr("Скрыть значок из строки меню…", "Hide menu bar icon…"), #selector(hideIcon)))
 
-        let login = item("Запускать при входе в систему", #selector(toggleLogin))
+        let langItem = NSMenuItem(title: "Язык / Language", action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        for (code, title) in [("auto", tr("Как в системе", "System default")), ("ru", "Русский"), ("en", "English")] {
+            let li = item(title, #selector(setLanguage(_:)))
+            li.representedObject = code
+            li.state = settings.uiLanguage == code ? .on : .off
+            langMenu.addItem(li)
+        }
+        langItem.submenu = langMenu
+        menu.addItem(langItem)
+
+        let login = item(tr("Запускать при входе в систему", "Launch at login"), #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
 
         menu.addItem(.separator())
-        let info = NSMenuItem(title: "Работает локально, без интернета", action: nil, keyEquivalent: "")
+        let info = NSMenuItem(title: tr("Работает локально, без интернета", "Works locally, no internet"), action: nil, keyEquivalent: "")
         info.isEnabled = false
         menu.addItem(info)
-        menu.addItem(item("Как пользоваться…", #selector(showHelp)))
-        menu.addItem(item("О программе", #selector(showAbout)))
-        menu.addItem(item("Исходный код на GitHub", #selector(openRepo)))
+        menu.addItem(item(tr("Как пользоваться…", "How to use…"), #selector(showHelp)))
+        menu.addItem(item(tr("О программе", "About"), #selector(showAbout)))
+        menu.addItem(item(tr("Исходный код на GitHub", "Source code on GitHub"), #selector(openRepo)))
         menu.addItem(.separator())
-        menu.addItem(item("💬 Поддержка или «спасибо» — Telegram", #selector(openSupport)))
-        menu.addItem(item("Реклама: Dobroe.agency — маркетинг под ключ", #selector(openAgency)))
-        menu.addItem(item("Разработано produmano.kg", #selector(openDeveloper)))
+        menu.addItem(item(tr("💬 Поддержка - Telegram", "💬 Support - Telegram"), #selector(openSupport)))
+        menu.addItem(item(tr("❤️ Поддержать автора или сказать спасибо - Boosty", "❤️ Support the author or say thanks - Boosty"), #selector(openBoosty)))
+        menu.addItem(item(tr("Реклама: Dobroe.agency - маркетинг под ключ", "Ad: Dobroe.agency - full-service marketing"), #selector(openAgency)))
+        menu.addItem(item(tr("Разработано produmano.kg", "Developed by produmano.kg"), #selector(openDeveloper)))
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Выйти", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: tr("Выйти", "Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 
@@ -192,14 +205,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func hideIcon() {
         let a = NSAlert()
-        a.messageText = "Скрыть значок Switcher?"
-        a.informativeText = """
-        Switcher продолжит работать в фоне — автоисправление и двойной ⇧ Shift останутся.
+        a.messageText = tr("Скрыть значок Switcher?", "Hide the Switcher icon?")
+        a.informativeText = tr("""
+        Switcher продолжит работать в фоне: автоисправление и двойной ⇧ Shift останутся.
 
         Чтобы вернуть значок, просто откройте Switcher ещё раз: через Spotlight (⌘ Пробел → «Switcher») или из папки «Программы».
-        """
-        a.addButton(withTitle: "Скрыть")
-        a.addButton(withTitle: "Отмена")
+        """, """
+        Switcher keeps working in the background: auto-correction and double ⇧ Shift stay on.
+
+        To bring the icon back, just open Switcher again: via Spotlight (⌘ Space → “Switcher”) or from the Applications folder.
+        """)
+        a.addButton(withTitle: tr("Скрыть", "Hide"))
+        a.addButton(withTitle: tr("Отмена", "Cancel"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return }
         settings.hideIcon = true
@@ -215,8 +232,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } catch {
             let a = NSAlert()
-            a.messageText = "Не получилось изменить автозапуск"
-            a.informativeText = "Перенесите Switcher в папку «Программы» и попробуйте снова.\n\n\(error.localizedDescription)"
+            a.messageText = tr("Не получилось изменить автозапуск", "Could not change launch at login")
+            a.informativeText = tr("Перенесите Switcher в папку «Программы» и попробуйте снова.", "Move Switcher to the Applications folder and try again.") + "\n\n" + error.localizedDescription
             NSApp.activate(ignoringOtherApps: true)
             a.runModal()
         }
@@ -232,27 +249,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openRepo() { NSWorkspace.shared.open(Self.repoURL) }
     @objc private func openSupport() { NSWorkspace.shared.open(Self.supportURL) }
+    @objc private func openBoosty() { NSWorkspace.shared.open(Self.boostyURL) }
+
+    @objc private func setLanguage(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String else { return }
+        settings.uiLanguage = code
+        updateTitle()
+    }
     @objc private func openAgency() { NSWorkspace.shared.open(Self.agencyURL) }
     @objc private func openDeveloper() { NSWorkspace.shared.open(Self.developerURL) }
 
     @objc private func showHelp() {
         let a = NSAlert()
-        a.messageText = "Как пользоваться Switcher"
-        a.informativeText = """
+        a.messageText = tr("Как пользоваться Switcher", "How to use Switcher")
+        a.informativeText = tr("""
         1. Разрешите доступ: Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → включите Switcher. Без этого macOS не показывает программе нажатия.
 
         2. Печатайте как обычно. Если слово набрано не в той раскладке («ghbdtn»), после пробела оно исправится («привет»), и раскладка переключится сама.
 
-        3. Двойной ⇧ Shift — перевернуть последнее слово вручную. Если так откатить автоисправление, слово запомнится и больше не будет исправляться.
+        3. Двойной ⇧ Shift - перевернуть последнее слово вручную. Если так откатить автоисправление, слово запомнится и больше не будет исправляться.
 
-        4. Значок в строке меню показывает раскладку: RU или EN. Через него можно выключить автопереключение, отключить программу в отдельном приложении, включить автозапуск или скрыть сам значок (вернуть — открыть Switcher ещё раз).
+        4. Значок в строке меню показывает раскладку: RU или EN. Через него можно выключить автопереключение, отключить программу в отдельном приложении, включить автозапуск или скрыть сам значок (вернуть: открыть Switcher ещё раз). Язык интерфейса: меню → «Язык / Language».
 
         Терминалы, редакторы кода и менеджеры паролей исключены по умолчанию. В полях паролей macOS сама закрывает доступ к клавиатуре.
 
-        Вопросы и «спасибо» — в Telegram: t.me/dobroeagency
-        """
-        a.addButton(withTitle: "Понятно")
-        a.addButton(withTitle: "Открыть настройки доступа")
+        Вопросы: t.me/dobroeagency
+        Поддержать автора или сказать спасибо: boosty.to/gambody
+        """, """
+        1. Grant access: System Settings → Privacy & Security → Accessibility → turn on Switcher. Without it macOS does not let the app see key presses.
+
+        2. Type as usual. If a word was typed in the wrong layout (“ghbdtn”), it is fixed after the space (“привет”) and the layout switches by itself.
+
+        3. Double ⇧ Shift flips the last word manually. If you undo an auto-correction this way, the word is remembered and never corrected again.
+
+        4. The menu bar icon shows the layout: RU or EN. From its menu you can turn auto-switch off, disable Switcher in a specific app, enable launch at login, change the language or hide the icon (open Switcher again to bring it back).
+
+        Terminals, code editors and password managers are excluded by default. In password fields macOS itself blocks keyboard access.
+
+        Questions: t.me/dobroeagency
+        Support the author or say thanks: boosty.to/gambody
+        """)
+        a.addButton(withTitle: tr("Понятно", "Got it"))
+        a.addButton(withTitle: tr("Открыть настройки доступа", "Open Accessibility settings"))
         a.addButton(withTitle: "Telegram")
         NSApp.activate(ignoringOtherApps: true)
         switch a.runModal() {
@@ -266,23 +304,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
         let a = NSAlert()
         a.messageText = "Switcher RU/EN \(version)"
-        a.informativeText = """
+        a.informativeText = tr("""
         Автоматически исправляет текст, набранный не в той раскладке: «ghbdtn» → «привет», «руддщ» → «hello».
 
-        • Двойное нажатие ⇧ Shift — перевернуть последнее слово вручную (и запомнить его как исключение, если исправление было автоматическим).
+        • Двойное нажатие ⇧ Shift - перевернуть последнее слово вручную (и запомнить его как исключение, если исправление было автоматическим).
         • Всё работает на вашем Mac: нет сети, аналитики и логов нажатий. Код открыт.
 
-        Поддержка или «спасибо»: t.me/dobroeagency
-        Реклама: маркетинговое агентство Dobroe.agency — dobroe.agency
+        Поддержка: t.me/dobroeagency
+        Поддержать автора или сказать спасибо: boosty.to/gambody
+        Реклама: маркетинговое агентство Dobroe.agency - dobroe.agency
         Разработано produmano.kg
-        """
+        """, """
+        Automatically fixes text typed in the wrong keyboard layout: “ghbdtn” → “привет”, “руддщ” → “hello”.
+
+        • Double ⇧ Shift flips the last word manually (and remembers it as an exception if the fix was automatic).
+        • Everything runs on your Mac: no network, no analytics, no keystroke logs. Open source.
+
+        Support: t.me/dobroeagency
+        Support the author or say thanks: boosty.to/gambody
+        Ad: Dobroe.agency marketing agency - dobroe.agency
+        Developed by produmano.kg
+        """)
         a.addButton(withTitle: "OK")
-        a.addButton(withTitle: "Telegram")
+        a.addButton(withTitle: "Boosty")
         a.addButton(withTitle: "Dobroe.agency")
         a.addButton(withTitle: "GitHub")
         NSApp.activate(ignoringOtherApps: true)
         switch a.runModal() {
-        case .alertSecondButtonReturn: openSupport()
+        case .alertSecondButtonReturn: openBoosty()
         case .alertThirdButtonReturn: openAgency()
         case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1): openRepo()
         default: break

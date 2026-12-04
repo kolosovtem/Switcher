@@ -20,6 +20,7 @@ final class Settings {
             "exceptions": [String](),
             "doubleShift": true,
             "hideIcon": false,
+            "uiLanguage": "auto",
         ])
     }
 
@@ -37,6 +38,20 @@ final class Settings {
     var hideIcon: Bool {
         get { d.bool(forKey: "hideIcon") }
         set { d.set(newValue, forKey: "hideIcon") }
+    }
+
+    /// Язык интерфейса: "auto" (как в системе), "ru" или "en".
+    var uiLanguage: String {
+        get { d.string(forKey: "uiLanguage") ?? "auto" }
+        set { d.set(newValue, forKey: "uiLanguage") }
+    }
+
+    var isRussianUI: Bool {
+        switch uiLanguage {
+        case "ru": return true
+        case "en": return false
+        default: return (Locale.preferredLanguages.first ?? "en").hasPrefix("ru")
+        }
     }
 
     var excludedApps: [String] {
@@ -67,4 +82,9 @@ final class Settings {
         }
         excludedApps = list
     }
+}
+
+/// Текст интерфейса на выбранном языке.
+func tr(_ ru: String, _ en: String) -> String {
+    Settings.shared.isRussianUI ? ru : en
 }
